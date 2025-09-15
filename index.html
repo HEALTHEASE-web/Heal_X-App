@@ -1,0 +1,1189 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HealthEase — One Page App (Fixed Sidebar)</title>
+
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    /* ---------- BASE (uses CSS variables to allow dark mode switching) ---------- */
+    :root {
+      /* Light theme colors (defaults) */
+      --brand-1: #0a7bd8;
+      --brand-2: #3aa8ff;
+      --brand-dark: #0965b4;
+      --accent: #0a7bd8;
+      --muted: #64748b;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --card-bg: #ffffff;
+      --bg: #f4f6f9;
+      --text: #0f172a;
+      --sidebar-bg: #fbfeff;
+      --sidebar-border: #eef2f4;
+      --topbar-bg: linear-gradient(90deg,var(--brand-1),var(--brand-2));
+      --box-shadow: 0 6px 20px rgba(0,0,0,.06);
+      --sidebar-width: 220px;
+      --sidebar-collapsed: 64px;
+    }
+
+    /* Dark theme overrides when body has .dark */
+    body.dark {
+      --brand-1: #3aa8ff; /* keep brand bright */
+      --brand-2: #0a7bd8;
+      --brand-dark: #7fbfff;
+      --accent: #3aa8ff;
+      --muted: #a7b7c7;
+      --success: #34d399;
+      --danger: #fb7185;
+      --card-bg: #0f1724;
+      --bg: #071026;
+      --text: #e6eef8;
+      --sidebar-bg: #07182b;
+      --sidebar-border: rgba(255,255,255,0.06);
+      --topbar-bg: linear-gradient(90deg,#07335f,#024b82);
+      --box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    }
+
+    * { box-sizing: border-box; }
+    html,body { height:100%; margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    button { font-family: inherit; }
+
+    /* ---------- CENTERED PAGES (landing/signin/signup) ---------- */
+    .center-page {
+      max-width:720px;
+      width:92%;
+      margin: 40px auto;
+      background:var(--card-bg);
+      border-radius:16px;
+      padding:28px;
+      box-shadow:0 12px 40px rgba(0,0,0,0.08);
+      text-align:center;
+    }
+    .logo {
+      width:80px;height:80px;margin:0 auto 12px;border-radius:20px;display:grid;place-items:center;
+      color:#fff;font-size:36px;font-weight:700;
+      background:linear-gradient(135deg,var(--brand-1),var(--brand-2));
+      box-shadow:0 12px 30px rgba(10,123,216,.18);
+    }
+    h1,h2 { margin:8px 0 18px; font-weight:700; color:var(--text); }
+    p.muted { color:var(--muted); margin-bottom:18px; }
+
+    input, select, textarea {
+      width:100%; padding:12px 14px; margin:10px 0; border-radius:10px; border:1px solid rgba(0,0,0,0.08);
+      font-size:14px; outline:none; resize:vertical; background:transparent; color:var(--text);
+    }
+    input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px rgba(10,123,216,.06); border-color:var(--brand-1); }
+
+    .btn {
+      width:100%; padding:12px; border-radius:12px; border:0; color:#fff; background:var(--brand-1);
+      font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(10,123,216,.18);
+    }
+    .btn:hover { background:var(--brand-dark); }
+
+    .link { color:var(--brand-1); cursor:pointer; text-decoration:underline; }
+
+    /* ---------- TOPBAR ---------- */
+    .topbar {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 20px; background:var(--topbar-bg); color:#fff;
+      box-shadow: 0 4px 12px rgba(10,123,216,.14); position:fixed; left:0; right:0; top:0; z-index:60;
+      height:56px;
+    }
+    .topbar .brand { display:flex; gap:12px; align-items:center; font-weight:800; font-size:18px; color:#fff; }
+    .topbar .brand .small { font-weight:600; font-size:14px; opacity:.95; color:#fff; }
+
+    .emergency-btn {
+      background: var(--danger); color:#fff; border:0; padding:8px 12px; border-radius:18px; font-weight:800;
+      cursor:pointer; box-shadow:0 8px 20px rgba(239,68,68,.18);
+    }
+
+    /* top-right control group */
+    .top-controls { display:flex; gap:8px; align-items:center; }
+
+    .icon-btn {
+      background:transparent; border:0; color:#fff; font-size:18px; cursor:pointer; padding:6px 8px; border-radius:8px;
+    }
+    .icon-btn:focus { outline:2px solid rgba(255,255,255,0.18); }
+
+    /* ---------- DASHBOARD LAYOUT ---------- */
+    /* Sidebar fixed on left for desktops, hidden by default on small screens */
+    #dashboard { display:none; min-height:100vh; width:100%; background:var(--bg); overflow:hidden; padding-top:56px; }
+
+    .sidebar {
+      position:fixed;
+      left:0;
+      top:56px; /* below topbar */
+      bottom:0;
+      width:var(--sidebar-width);
+      background:var(--sidebar-bg);
+      border-right:1px solid var(--sidebar-border);
+      padding:12px 18px;
+      overflow:auto;
+      z-index:70;
+      transition: transform .22s ease, width .18s ease, background .18s ease;
+      transform: translateX(0); /* visible by default on desktop */
+      color:var(--text);
+    }
+    .sidebar .search-wrap { margin-bottom:10px; }
+    .sidebar .search-wrap input {
+      width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.06);
+      background:transparent; color:var(--text);
+    }
+
+    .sidebar.collapsed {
+      width:var(--sidebar-collapsed);
+    }
+    .sidebar h3 { margin:6px 0 14px; font-size:16px; color:var(--text); }
+    .menu { list-style:none; padding:0; margin:0; display:block; }
+    .menu li { margin:6px 0; }
+    .menu button {
+      width:100%; text-align:left; background:none; border:0; padding:10px; border-radius:8px; cursor:pointer;
+      color:var(--text); font-size:14px; display:flex; gap:10px; align-items:center;
+    }
+    .menu button:hover { background:rgba(10,123,216,.06); color:var(--brand-1); }
+    .menu .menu-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    /* content area adjusted with left margin so sidebar doesn't overlap */
+    .content {
+      margin-left: calc(var(--sidebar-width));
+      padding:20px;
+      min-height:calc(100vh - 56px);
+      transition: margin-left .18s ease, background .18s ease;
+    }
+    /* when collapsed (desktop narrow collapse) */
+    .sidebar.collapsed + .content { margin-left: var(--sidebar-collapsed); }
+
+    /* MOBILE: hide sidebar off-canvas and show toggle button */
+    .sidebar.mobile-hidden {
+      transform: translateX(-110%); /* off-screen left */
+      box-shadow: none;
+    }
+    .sidebar.open {
+      transform: translateX(0);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.18);
+    }
+
+    /* overlay that appears when sidebar is open on mobile */
+    #sidebarOverlay {
+      position:fixed; inset:56px 0 0 0; z-index:65; background:rgba(0,0,0,0.35); display:none;
+    }
+    #sidebarOverlay.visible { display:block; }
+
+    /* make sure mobile orientation and smaller widths still respect fixed sidebar */
+    @media (max-width:900px) {
+      /* on small screens we keep the sidebar width but hide it off-canvas by default */
+      .content { margin-left:0; padding:14px; }
+      .sidebar { width:var(--sidebar-width); top:56px; bottom:0; }
+      /* show the hamburger (we set it inline in HTML but ensure it's visible) */
+      #sidebarToggle { display:inline; }
+    }
+
+    /* ---------- Profile card ---------- */
+    .profile-container { max-width:880px; margin:8px auto; background:var(--card-bg); border-radius:12px; padding:18px; box-shadow:var(--box-shadow); }
+    .profile-pic img { width:120px; height:120px; border-radius:999px; object-fit:cover; border:3px solid var(--brand-1); cursor:pointer; }
+
+    .field-row { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+    .field-col { flex:1; min-width:200px; }
+    .label { display:block; font-weight:700; margin-bottom:6px; color:var(--text); }
+
+    /* ---------- Result / Card styles ---------- */
+    .card { background:var(--card-bg); padding:16px; border-radius:12px; box-shadow:var(--box-shadow); margin-bottom:16px; color:var(--text); }
+    .result { margin-top:12px; padding:12px; border-radius:8px; background:rgba(234,246,255,0.08); border:1px solid var(--brand-1); color:var(--text); }
+
+    /* ---------- TRACKER (embedded widget) ---------- */
+    .tracker-grid { display:grid; grid-template-columns: repeat(2,1fr); gap:12px; }
+    .tracker-card { padding:12px; border-radius:10px; background:var(--card-bg); box-shadow:var(--box-shadow); }
+    .tracker-actions { display:flex; gap:8px; margin-top:10px; }
+    .small-btn { padding:8px 10px; border-radius:8px; border:0; cursor:pointer; background:var(--brand-1); color:#fff; font-weight:700; }
+
+    /* collapsible first aid */
+    .collapse { border-radius:8px; overflow:hidden; border:1px solid rgba(0,0,0,0.06); background:var(--card-bg); margin-bottom:8px; }
+    .collapse .head { padding:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+    .collapse .body { padding:12px; display:none; border-top:1px solid rgba(0,0,0,0.04); }
+
+    /* table for diet plan */
+    .diet-table { width:100%; border-collapse:collapse; }
+    .diet-table td, .diet-table th { padding:8px; border:1px solid rgba(0,0,0,0.06); text-align:left; color:var(--text); background:transparent; }
+
+    /* features grid used in landing or content sections */
+    .feature-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+
+    /* Responsive adjustments */
+    @media (max-width:1000px) {
+      /* reduce sidebar width slightly on tablets/phones while keeping it visible on larger phones when open */
+      :root { --sidebar-width: 200px; }
+      .tracker-grid { grid-template-columns:1fr; } /* single column for tracker */
+    }
+    @media (max-width:420px) {
+      :root { --sidebar-width: 160px; }
+      .content { padding:12px; }
+    }
+
+    /* Back-to-top */
+    #backToTop {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width:44px;height:44px;border-radius:12px;border:0;display:none;
+      align-items:center;justify-content:center; z-index:80; cursor:pointer;
+      background:var(--brand-1); color:#fff; font-size:18px; box-shadow:0 8px 20px rgba(0,0,0,0.2);
+    }
+    #backToTop.visible { display:flex; }
+
+    /* ensure topbar space for small screens */
+    @media (prefers-reduced-motion: no-preference) {
+      .sidebar, .content { transition: all .18s ease; }
+    }
+
+    /* utility classes */
+    .muted { color:var(--muted); }
+    .hidden { display:none !important; } /* keep this as utility but avoid applying it to sections by default */
+
+    /* small accessibility tweaks */
+    a { color:var(--brand-1); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+  </style>
+</head>
+<body>
+
+  <!-- ========== LANDING ========== -->
+  <div id="landingPage" class="center-page" aria-hidden="false">
+    <div class="logo">⚕</div>
+    <h1>Welcome to HealthEase</h1>
+    <p class="muted">Your health companion app — track meds, find hospitals, and get first aid tips.</p>
+    <button class="btn" onclick="showSignIn()">Get Started</button>
+  </div>
+
+  <!-- ========== SIGN IN ========== -->
+  <div id="signInPage" class="center-page" style="display:none;">
+    <div class="logo">⚕</div>
+    <h2>Sign In</h2>
+    <input id="signinName" type="text" placeholder="First name" />
+    <input id="signinPassword" type="password" placeholder="Password" />
+    <button class="btn" onclick="handleSignIn()">Sign In</button>
+    <p class="muted">New here? <span class="link" onclick="showSignUp()">Sign Up</span></p>
+  </div>
+
+  <!-- ========== SIGN UP ========== -->
+  <div id="signUpPage" class="center-page" style="display:none;">
+    <div class="logo">⚕</div>
+    <h2>Create Account</h2>
+    <input id="signupName" type="text" placeholder="First name" />
+    <input id="signupUsername" type="text" placeholder="Username" />
+    <!-- NO email input (you asked) — iCloud button and socials -->
+    <button id="icloudBtn" class="btn" style="background:#111;margin-top:6px;"> <i class="fa-brands fa-apple"></i> Sign Up with iCloud</button>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button class="btn" style="flex:1; background:#4267B2;"><i class="fa-brands fa-facebook"></i> Facebook</button>
+      <button class="btn" style="flex:1; background:#DB4437;"><i class="fa-brands fa-google"></i> Google</button>
+    </div>
+    <p class="muted" style="margin-top:12px;">Already have an account? <span class="link" onclick="showSignIn()">Sign In</span></p>
+  </div>
+
+  <!-- ========== DASHBOARD ========== -->
+  <div id="dashboard">
+    <div class="topbar">
+      <div class="brand"><div class="logo" style="width:44px;height:44px;font-size:20px;">⚕</div><div class="small">HealthEase</div></div>
+      <div class="top-controls">
+        <button class="emergency-btn" onclick="openEmergencyModal()">EMERGENCY</button>
+
+        <!-- dark mode toggle -->
+        <button id="darkToggle" class="icon-btn" title="Toggle dark mode" aria-pressed="false" onclick="toggleDarkMode()">
+          <i id="darkIcon" class="fa fa-moon"></i>
+        </button>
+
+        <!-- hamburger (mobile) -->
+        <button id="sidebarToggle" style="display:none; background:transparent; border:0; color:#fff; font-size:20px;" aria-label="Open menu" onclick="toggleSidebar()"><i class="fa fa-bars"></i></button>
+      </div>
+    </div>
+
+    <aside id="sidebar" class="sidebar" aria-hidden="false">
+      <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+        <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--brand-1),var(--brand-2));display:grid;place-items:center;color:#fff;font-weight:800;">⚕</div>
+        <div>
+          <div style="font-weight:800;">HealthEase</div>
+          <div style="font-size:12px;color:var(--muted)">Your health companion</div>
+        </div>
+      </div>
+
+      <!-- Sidebar search -->
+      <div class="search-wrap">
+        <input id="sidebarSearch" placeholder="Search menu..." oninput="filterSidebarMenu()" aria-label="Search menu" />
+      </div>
+
+      <h3>Menu</h3>
+      <ul class="menu" id="sidebarMenu">
+        <li><button onclick="loadContent('profile')"><i class="fa fa-user"></i> <span class="menu-label">Profile</span></button></li>
+        <li><button onclick="loadContent('drug')"><i class="fa fa-pills"></i> <span class="menu-label">Drug Checker</span></button></li>
+        <li><button onclick="loadContent('hospital')"><i class="fa fa-hospital"></i> <span class="menu-label">Find Hospital</span></button></li>
+        <li><button onclick="loadContent('firstaid')"><i class="fa fa-kit-medical"></i> <span class="menu-label">First Aid</span></button></li>
+        <li><button onclick="loadContent('appointment')"><i class="fa fa-calendar"></i> <span class="menu-label">Appointments</span></button></li>
+        <li><button onclick="loadContent('tips')"><i class="fa fa-lightbulb"></i> <span class="menu-label">Health Tips</span></button></li>
+        <li><button onclick="loadContent('diet')"><i class="fa fa-apple-whole"></i> <span class="menu-label">Diet Plans</span></button></li>
+        <li><button onclick="loadContent('tracker')"><i class="fa fa-chart-line"></i> <span class="menu-label">Health Tracker</span></button></li>
+        <li><button onclick="handleSignOut()" style="color:var(--danger)"><i class="fa fa-sign-out-alt"></i> <span class="menu-label">Sign out</span></button></li>
+      </ul>
+    </aside>
+
+    <!-- overlay for mobile when sidebar open -->
+    <div id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+    <main class="content" id="content" tabindex="-1">
+      <div class="card">
+        <h2>Welcome to HealthEase Dashboard</h2>
+        <p class="muted">Select a feature from the left menu. Profile, Drug Checker, Appointments (Medilink) and Health Tips are ready.</p>
+      </div>
+
+      <!-- Keep an initial features area in the main content for quick access -->
+      <div class="card">
+        <h3 style="margin-top:0;">Quick Features</h3>
+        <div class="feature-grid" style="margin-top:12px;">
+          <div class="card">
+            <strong>Find Hospitals</strong>
+            <div class="muted" style="font-size:13px;">Quick access to nearby hospitals and directions.</div>
+          </div>
+          <div class="card">
+            <strong>Drug Checker</strong>
+            <div class="muted" style="font-size:13px;">Verify brand/generic or NAFDAC numbers.</div>
+          </div>
+          <div class="card">
+            <strong>Health Tracker</strong>
+            <div class="muted" style="font-size:13px;">Daily steps, water, mood and quick quiz.</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Back to top button -->
+  <button id="backToTop" title="Back to top" onclick="scrollToTop()">↑</button>
+
+  <!-- ========== EMERGENCY MODAL ========== -->
+  <div id="emergencyModal" class="modal" style="display:none; position:fixed; inset:0; align-items:center; justify-content:center; background:rgba(0,0,0,.55); z-index:9999;">
+    <div style="background:var(--card-bg);border-radius:12px;padding:18px; width:340px; text-align:center; color:var(--text);">
+      <h3 style="color:var(--danger); margin:0 0 10px;">Choose Emergency Call</h3>
+      <a href="tel:911" style="display:block;margin:8px 0;padding:12px;border-radius:8px;background:var(--danger);color:#fff;text-decoration:none;font-weight:700;">📞 Call 911</a>
+      <a href="tel:112" style="display:block;margin:8px 0;padding:12px;border-radius:8px;background:#f97316;color:#fff;text-decoration:none;font-weight:700;">📞 Call 112</a>
+      <a href="tel:+2348000000000" style="display:block;margin:8px 0;padding:12px;border-radius:8px;background:var(--brand-1);color:#fff;text-decoration:none;font-weight:700;">📞 Call Family Contact</a>
+      <a href="tel:+2347000000000" style="display:block;margin:8px 0;padding:12px;border-radius:8px;background:#0f172a;color:#fff;text-decoration:none;font-weight:700;">🚑 Call Ambulance</a>
+      <button onclick="closeEmergencyModal()" style="margin-top:10px;padding:8px 12px;border-radius:8px;border:0;background:#888;color:#fff;">Close</button>
+    </div>
+  </div>
+
+  <script>
+    /* ---------- Helpers ---------- */
+    const el = id => document.getElementById(id);
+
+    /* ---------- Page navigation (Landing -> SignIn -> SignUp -> Dashboard) ---------- */
+    function showSignIn(){
+      el('landingPage').style.display='none';
+      el('signUpPage').style.display='none';
+      el('signInPage').style.display='block';
+      window.scrollTo(0,0);
+    }
+    function showSignUp(){
+      el('landingPage').style.display='none';
+      el('signInPage').style.display='none';
+      el('signUpPage').style.display='block';
+      window.scrollTo(0,0);
+    }
+
+    // Sign in logic (simple demo)
+    function handleSignIn(){
+      const name = (el('signinName').value || '').trim();
+      if(!name) { alert('Please enter your first name.'); return; }
+      localStorage.setItem('currentUser', name);
+      openDashboard();
+    }
+    function handleSignOut(){
+      localStorage.removeItem('currentUser');
+      // go back to landing
+      el('dashboard').style.display='none';
+      el('landingPage').style.display='block';
+      // clear content area
+      el('content').innerHTML = `<div class="card"><h2>Welcome to HealthEase Dashboard</h2><p class="muted">Select a feature from the left menu.</p></div>`;
+    }
+
+    function openDashboard(){
+      // hide auth pages
+      el('landingPage').style.display='none';
+      el('signInPage').style.display='none';
+      el('signUpPage').style.display='none';
+      // show dashboard
+      el('dashboard').style.display='block';
+      // load profile if user has one, otherwise default dashboard view
+      const user = localStorage.getItem('currentUser');
+      if(user) {
+        el('content').innerHTML = `<div class="card"><h2>Welcome, ${escapeHtml(user)}!</h2><p class="muted">Use the menu to open profile, appointments and more.</p></div>`;
+      }
+      // ensure responsive state is applied
+      checkResponsive();
+    }
+
+    /* ---------- Sidebar (mobile toggle support) ---------- */
+    function toggleSidebar(){
+      const sb = el('sidebar');
+      const overlay = el('sidebarOverlay');
+      if(window.innerWidth < 900){
+        // mobile behavior: toggle open class
+        const opening = !sb.classList.contains('open');
+        if(opening){
+          sb.classList.add('open');
+          sb.classList.remove('mobile-hidden');
+          if(overlay) overlay.classList.add('visible');
+        } else {
+          sb.classList.remove('open');
+          sb.classList.add('mobile-hidden');
+          if(overlay) overlay.classList.remove('visible');
+        }
+      } else {
+        // desktop behavior: collapse width
+        sb.classList.toggle('collapsed');
+        // adjust content margin
+        const content = el('content');
+        if(sb.classList.contains('collapsed')){
+          content.style.marginLeft = getComputedStyle(document.documentElement).getPropertyValue('--sidebar-collapsed') || '64px';
+        } else {
+          const w = getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width') || '220px';
+          content.style.marginLeft = w.trim();
+        }
+      }
+    }
+
+    function closeSidebar(){
+      const sb = el('sidebar');
+      const overlay = el('sidebarOverlay');
+      if(sb){
+        sb.classList.remove('open');
+        sb.classList.add('mobile-hidden');
+      }
+      if(overlay) overlay.classList.remove('visible');
+    }
+
+    function checkResponsive(){
+      const sbToggle = document.getElementById('sidebarToggle');
+      const sb = document.getElementById('sidebar');
+      const content = document.getElementById('content');
+      const overlay = document.getElementById('sidebarOverlay');
+
+      if(window.innerWidth < 900){
+        // mobile/tablet: show toggle button
+        sbToggle.style.display = 'inline';
+        // hide sidebar off-canvas if not already open
+        if(!sb.classList.contains('open')){
+          sb.classList.add('mobile-hidden');
+          sb.classList.remove('collapsed'); // remove collapsed to avoid narrow widths interfering
+        }
+        // content should take full width
+        content.style.marginLeft = '0';
+      } else {
+        // desktop: hide toggle and show sidebar in place
+        sbToggle.style.display = 'none';
+        // ensure overlay hidden
+        if(overlay) overlay.classList.remove('visible');
+        // remove mobile classes
+        sb.classList.remove('mobile-hidden');
+        sb.classList.remove('open');
+        // ensure expanded and full margin on desktop
+        sb.classList.remove('collapsed');
+        content.style.marginLeft = getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width') || '220px';
+      }
+    }
+    window.addEventListener('resize', checkResponsive);
+    window.addEventListener('orientationchange', checkResponsive);
+    window.addEventListener('load', checkResponsive);
+
+    /* ---------- Sidebar search filter ---------- */
+    function filterSidebarMenu(){
+      const q = (el('sidebarSearch').value || '').trim().toLowerCase();
+      const items = document.querySelectorAll('#sidebarMenu li');
+      items.forEach(li => {
+        const label = (li.textContent || '').toLowerCase();
+        if(!q || label.includes(q)) li.style.display = '';
+        else li.style.display = 'none';
+      });
+    }
+
+    /* ---------- Dark mode toggle ---------- */
+    function toggleDarkMode(){
+      const isDark = document.body.classList.toggle('dark');
+      const icon = el('darkIcon');
+      if(isDark){
+        icon.className = 'fa fa-sun';
+        localStorage.setItem('he_dark', '1');
+        el('darkToggle').setAttribute('aria-pressed','true');
+      } else {
+        icon.className = 'fa fa-moon';
+        localStorage.removeItem('he_dark');
+        el('darkToggle').setAttribute('aria-pressed','false');
+      }
+    }
+    function initDarkMode(){
+      try {
+        if(localStorage.getItem('he_dark')) {
+          document.body.classList.add('dark');
+          el('darkIcon').className = 'fa fa-sun';
+          el('darkToggle').setAttribute('aria-pressed','true');
+        } else {
+          document.body.classList.remove('dark');
+          el('darkIcon').className = 'fa fa-moon';
+          el('darkToggle').setAttribute('aria-pressed','false');
+        }
+      } catch(e){}
+    }
+    window.addEventListener('load', initDarkMode);
+
+    /* ---------- Back to top ---------- */
+    const backToTopBtn = el('backToTop');
+    function scrollHandler(){
+      if(window.scrollY > 300) backToTopBtn.classList.add('visible');
+      else backToTopBtn.classList.remove('visible');
+    }
+    function scrollToTop(){ window.scrollTo({top:0,behavior:'smooth'}); }
+    window.addEventListener('scroll', scrollHandler);
+
+    /* ---------- Profile storage ---------- */
+    function getProfile(){
+      try { return JSON.parse(localStorage.getItem('profile')) || {}; }
+      catch(e){ return {}; }
+    }
+    function saveProfileObject(p){ localStorage.setItem('profile', JSON.stringify(p)); }
+
+    /* ---------- Load content into main area ---------- */
+    function loadContent(page){
+      // close mobile sidebar when user selects an item (better UX)
+      if(window.innerWidth < 900) closeSidebar();
+
+      const area = el('content');
+
+      if(page === 'profile') {
+        const profile = getProfile();
+        area.innerHTML = `
+          <div class="profile-container">
+            <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
+              <div style="text-align:center;">
+                <img id="profilePic" src="${profile.photo || 'https://via.placeholder.com/120'}" alt="Profile" style="width:120px;height:120px;border-radius:999px;border:3px solid var(--brand-1);cursor:pointer" onclick="document.getElementById('fileProfile').click()" />
+                <input id="fileProfile" type="file" accept="image/*" style="display:none" onchange="handleProfilePic(event)" />
+              </div>
+              <div style="flex:1;min-width:240px;">
+                <label class="label">First name</label>
+                <input id="profileFirstName" class="input" type="text" value="${escapeHtml(profile.firstName || '')}" />
+                <label class="label">Email</label>
+                <input id="profileEmail" class="input" type="email" value="${escapeHtml(profile.email || '')}" />
+                <div style="display:flex;gap:10px;margin-top:10px;">
+                  <button class="btn" style="flex:1" onclick="saveProfile()">Save Profile</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if(page === 'drug') {
+        area.innerHTML = `
+          <div class="card">
+            <h2>✅ Drug Authentication</h2>
+            <p class="muted">Type a brand, generic name or NAFDAC number.</p>
+            <input id="nafdacInput" placeholder="e.g. Paracetamol or NAFDAC A4-1234" />
+            <button class="btn" style="margin-top:8px;" onclick="verifyDrug()">Check</button>
+            <div id="drugResult" class="result" style="display:none;"></div>
+          </div>
+        `;
+        return;
+      }
+
+      if(page === 'hospital'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>Find Hospitals Near You</h2>
+            <p class="muted">Use your device location to find the nearest hospitals or search by city.</p>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+              <button class="btn" style="width:auto;min-width:170px;" onclick="findHospitalsByLocation(this)">📍 Use my location</button>
+              <input id="hospitalCity" placeholder="Search by city (e.g. Lagos)" style="max-width:320px;flex:1;" />
+              <button class="btn" style="width:auto;min-width:120px;" onclick="filterHospitalsByCity()">Search</button>
+            </div>
+
+            <div id="hospitalResult" style="margin-top:14px;"></div>
+          </div>
+        `;
+        return;
+      }
+
+      if(page === 'firstaid'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>First Aid — Quick Actions</h2>
+            <p class="muted">Clear, actionable first aid steps for common emergencies.</p>
+
+            <div class="collapse">
+              <div class="head" onclick="toggleCollapse(this)">
+                <strong>CPR (Adults)</strong>
+                <span><i class="fa fa-chevron-down"></i></span>
+              </div>
+              <div class="body">
+                <ol>
+                  <li>Check responsiveness. Shout and tap.</li>
+                  <li>If unresponsive and not breathing normally — call emergency services immediately.</li>
+                  <li>Start chest compressions: place heel of one hand on centre of chest, other hand on top; push hard and fast at ~100–120 compressions/min, depth ~5–6 cm.</li>
+                  <li>After 30 compressions, give 2 rescue breaths if trained; otherwise continue compressions until help arrives.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="collapse">
+              <div class="head" onclick="toggleCollapse(this)">
+                <strong>Severe Bleeding</strong>
+                <span><i class="fa fa-chevron-down"></i></span>
+              </div>
+              <div class="body">
+                <ol>
+                  <li>Apply firm pressure with a clean cloth or dressing.</li>
+                  <li>Keep pressure until bleeding stops. If blood soaks through, add more layers — don’t remove.
+                  </li>
+                  <li>Elevate the injured limb (if not broken) and seek emergency care if bleeding is heavy.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="collapse">
+              <div class="head" onclick="toggleCollapse(this)">
+                <strong>Choking (Adult)</strong>
+                <span><i class="fa fa-chevron-down"></i></span>
+              </div>
+              <div class="body">
+                <ol>
+                  <li>If the person can cough or speak — encourage coughing.</li>
+                  <li>If cannot breathe, deliver 5 back blows between the shoulder blades, then 5 abdominal thrusts (Heimlich).
+                  </li>
+                  <li>If unconscious, start CPR and call emergency services.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="collapse">
+              <div class="head" onclick="toggleCollapse(this)">
+                <strong>Burns</strong>
+                <span><i class="fa fa-chevron-down"></i></span>
+              </div>
+              <div class="body">
+                <ol>
+                  <li>Cool the burn with running cool (not ice) water for 10–20 minutes.</li>
+                  <li>Remove jewellery and tight clothing near the burn before swelling starts.</li>
+                  <li>Cover with a sterile, non-fluffy dressing and seek medical help for large or deep burns.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="collapse">
+              <div class="head" onclick="toggleCollapse(this)">
+                <strong>Stroke — FAST</strong>
+                <span><i class="fa fa-chevron-down"></i></span>
+              </div>
+              <div class="body">
+                <ul>
+                  <li><strong>F</strong>ace: ask to smile — any droop?</li>
+                  <li><strong>A</strong>rms: ask to raise both arms — does one drift down?</li>
+                  <li><strong>S</strong>peech: is speech slurred or strange?</li>
+                  <li><strong>T</strong>ime: if any are positive, call emergency services immediately.</li>
+                </ul>
+              </div>
+            </div>
+
+          </div>
+        `;
+        return;
+      }
+
+      // ******** Appointments -> Medilink (insert your Medilink HTML) ********
+      if(page === 'appointment'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>Appointments — MEDILINK</h2>
+            <p class="muted">Search and connect with a doctor near you</p>
+
+            <div style="text-align:center;margin-bottom:12px;">
+              <a href="https://wa.me/qr/NBEYPEGI6PFSK1" style="display:inline-block;background:red;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:700;">🚨 Emergency Call</a>
+            </div>
+
+            <div style="background:rgba(234,246,255,0.08);padding:10px;border-radius:8px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input id="medilinkLocation" placeholder="Filter by location or specialty" style="padding:8px;border-radius:6px;border:1px solid rgba(216,234,252,0.6);flex:1;" />
+              <button onclick="medilinkFilter()" style="padding:8px 12px;background:var(--brand-1);color:#fff;border-radius:6px;border:0;cursor:pointer;">Search</button>
+            </div>
+
+            <div id="medilinkList" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-start;">
+              <!-- cards injected by JS -->
+            </div>
+          </div>
+        `;
+        renderMedilinkList();
+        return;
+      }
+
+      // ******** Health Tips -> Education HTML ********
+      if(page === 'tips'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>Health Education Center</h2>
+            <div style="margin-top:12px;">
+              <h3>🚑 First Aid Basics</h3>
+              <div style="background:var(--card-bg);padding:12px;border-radius:8px;margin-bottom:8px;">
+                <h4>CPR (Cardiopulmonary Resuscitation)</h4>
+                <p>CPR is performed when a person’s heart has stopped beating or they are not breathing.</p>
+                <ul>
+                  <li>Check responsiveness. Tap and shout.</li>
+                  <li>Call emergency services.</li>
+                  <li>Push hard and fast ~100–120 compressions/min.</li>
+                </ul>
+              </div>
+
+              <div style="background:var(--card-bg);padding:12px;border-radius:8px;margin-bottom:8px;">
+                <h4>Burns</h4>
+                <ul>
+                  <li>Run cool (not ice) water 10–20 mins.</li>
+                  <li>Remove tight items before swelling.</li>
+                  <li>Cover with clean cloth. Seek help for large/deep burns.</li>
+                </ul>
+              </div>
+
+              <h3>💊 Medication Tips</h3>
+              <div style="background:var(--card-bg);padding:12px;border-radius:8px;margin-bottom:8px;">
+                <h4>Safe Use of Medicines</h4>
+                <ul>
+                  <li>Read instructions and follow timing.</li>
+                  <li>Store in cool dry places; check expiry.</li>
+                  <li>Never share prescription medicines.</li>
+                </ul>
+              </div>
+
+              <div style="background:var(--card-bg);padding:12px;border-radius:8px;margin-bottom:8px;">
+                <h4>Recognizing Illness</h4>
+                <ul>
+                  <li>Persistent high fever, breathing difficulty, severe chest pain — seek help.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if(page === 'diet'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>Diet Plans (7-day sample)</h2>
+            <p class="muted">Affordable, Nigeria-friendly balanced meals. Portions are guidelines — adapt to calorie needs.</p>
+
+            <table class="diet-table" style="margin-top:12px;">
+              <thead>
+                <tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Dinner</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Day 1 (Mon)</td><td>Akamu (pap) + boiled egg</td><td>Rice & stew + boiled veg</td><td>Grilled fish + salad</td></tr>
+                <tr><td>Day 2 (Tue)</td><td>Bread & akara + fruit</td><td>Beans & plantain</td><td>Egusi soup + swallow (moderate)</td></tr>
+                <tr><td>Day 3 (Wed)</td><td>Oat porridge with groundnuts</td><td>Jollof rice + mixed veg</td><td>Stew with yam/boiled potatoes</td></tr>
+                <tr><td>Day 4 (Thu)</td><td>Moi moi + fruit</td><td>Amala/ewedu + small portion protein</td><td>Stir fry veg + small rice</td></tr>
+                <tr><td>Day 5 (Fri)</td><td>Yoghurt + fruit & oats</td><td>Spicy fish + plantain</td><td>Light vegetable soup + fish</td></tr>
+                <tr><td>Day 6 (Sat)</td><td>Boiled yam + egg</td><td>Pounded yam + egusi (small)</td><td>Grilled chicken + salad</td></tr>
+                <tr><td>Day 7 (Sun)</td><td>Pancakes (small) + fruit</td><td>Family rice meal (moderate portion)</td><td>Light soup & veg</td></tr>
+              </tbody>
+            </table>
+
+            <p style="margin-top:12px;">Tips: hydrate regularly, include vegetables, prefer whole grains when possible, and control portion sizes.</p>
+
+          </div>
+        `;
+        return;
+      }
+
+      if(page === 'tracker'){
+        area.innerHTML = `
+          <div class="card">
+            <h2>Health Tracker</h2>
+            <p class="muted">Quick daily checks: steps, water, mood, reflex and a short health quiz.</p>
+
+            <div style="margin-top:12px;" id="trackerRoot">
+              <!-- tracker UI will be injected here by JS -->
+            </div>
+
+          </div>
+        `;
+        // initialize tracker widget
+        HealthTracker.init();
+        return;
+      }
+
+      // default
+      area.innerHTML = `<div class="card"><h2>Welcome</h2><p class="muted">Select a feature from the menu.</p></div>`;
+    }
+
+    /* ---------- Utility: escape HTML to avoid injection from localStorage values ---------- */
+    function escapeHtml(str){
+      return String(str || '').replace(/[&<>\"'`=\/]/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;','\'':'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;' }[s]));
+    }
+
+    /* ---------- Profile picture handling ---------- */
+    function handleProfilePic(e){
+      const f = e.target.files && e.target.files[0];
+      if(!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        const profile = getProfile();
+        profile.photo = ev.target.result;
+        saveProfileObject(profile);
+        const img = document.getElementById('profilePic');
+        if(img) img.src = ev.target.result;
+      };
+      r.readAsDataURL(f);
+    }
+    function saveProfile(){
+      const profile = getProfile();
+      profile.firstName = (document.getElementById('profileFirstName')?.value || '').trim();
+      profile.email = (document.getElementById('profileEmail')?.value || '').trim();
+      saveProfileObject(profile);
+      alert('✅ Profile saved!');
+    }
+
+    /* ---------- Drug Checker demo ---------- */
+    const DRUG_DB = [
+      { brand:'Paracetamol', nafdac:'NAFDAC A4-1234', expiry:'2026-09-30', status:'genuine' },
+      { brand:'Amoxicillin', nafdac:'NAFDAC B2-4421', expiry:'2027-02-28', status:'genuine' },
+      { brand:'Ceftriaxone', nafdac:'NAFDAC Z9-0007', expiry:'2025-11-15', status:'alert' },
+    ];
+    function verifyDrug(){
+      const q = (document.getElementById('nafdacInput')?.value || '').trim().toLowerCase();
+      const out = document.getElementById('drugResult');
+      if(!q){ alert('Enter a drug name or NAFDAC number'); return; }
+      const found = DRUG_DB.find(d => d.brand.toLowerCase() === q || d.nafdac.toLowerCase() === q || d.brand.toLowerCase().includes(q));
+      if(found){
+        out.style.display='block';
+        out.innerHTML = `<strong style="color:${found.status==='genuine'? 'var(--success)': found.status==='alert' ? 'var(--brand-1)' : 'var(--danger)'}">${found.status==='genuine' ? 'Likely genuine' : found.status==='alert' ? 'Caution' : 'Unknown'}</strong>
+          <div>${escapeHtml(found.brand)} — <small>${escapeHtml(found.nafdac)}</small></div>
+          <div><small>Expiry: ${escapeHtml(found.expiry)}</small></div>`;
+      } else {
+        out.style.display='block';
+        out.innerHTML = `<strong style="color:var(--danger)">Not found</strong><div>Please cross-check with a pharmacist.</div>`;
+      }
+    }
+
+    /* ---------- Medilink (Appointments) rendering ---------- */
+    const MEDILINK_DOCTORS = [
+      {name:'Dr. Giririsu Sulyman Toyeeb', location:'Lagos, Lekki Phase 1', specialty:'Cardiologist', phone:'+2348012345678', experience:'15 years'},
+      {name:'Dr. Lawal Fawaz', location:'Abuja', specialty:'Dermatologist', phone:'+2349131477943', experience:'8 years'},
+      {name:'Dr. Abdulkadir Abdulmuiz', location:'Lagos', specialty:'Pediatrician', phone:'+2348034567890', experience:'22 years'},
+      {name:'Dr. Abdulkareem Habeeb Babatunde', location:'Port Harcourt', specialty:'Surgeon', phone:'+2348045678901', experience:'18 years'}
+    ];
+
+    function renderMedilinkList(filter=''){
+      const container = document.getElementById('medilinkList');
+      if(!container) return;
+      container.innerHTML = '';
+      const fl = (filter || '').trim().toLowerCase();
+      const list = MEDILINK_DOCTORS.filter(d => !fl || d.location.toLowerCase().includes(fl) || d.name.toLowerCase().includes(fl) || d.specialty.toLowerCase().includes(fl));
+      if(list.length === 0){
+        container.innerHTML = `<div style="width:100%;padding:12px;background:var(--card-bg);border-radius:8px;border:1px dashed rgba(0,0,0,0.06);color:var(--muted);">No doctors found.</div>`;
+        return;
+      }
+      list.forEach(doc => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.width = '260px';
+        // show phone clickable (tel:) — works on mobile and still fine on desktop
+        card.innerHTML = `
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <img src="https://via.placeholder.com/80" alt="${escapeHtml(doc.name)}" style="width:80px;height:80px;border-radius:10px;object-fit:cover;">
+            <div style="flex:1">
+              <h3 style="margin:0 0 6px;font-size:16px">${escapeHtml(doc.name)}</h3>
+              <div style="color:var(--muted);font-size:13px"><strong>Location:</strong> ${escapeHtml(doc.location)}</div>
+              <div style="color:var(--muted);font-size:13px"><strong>Specialty:</strong> ${escapeHtml(doc.specialty)}</div>
+              <div style="color:var(--muted);font-size:13px;margin-top:6px;"><strong>Phone:</strong> <a href="tel:${doc.phone}" style="color:var(--brand-1);text-decoration:none;">${escapeHtml(doc.phone)}</a></div>
+              <div style="margin-top:8px;display:flex;gap:8px;">
+                <a href="https://wa.me/${doc.phone.replace(/\D/g,'')}" target="_blank" style="flex:1;padding:8px;border-radius:6px;background:#25D366;color:#fff;text-decoration:none;text-align:center;font-weight:700;">WhatsApp</a>
+                <a href="tel:${doc.phone}" style="flex:1;padding:8px;border-radius:6px;background:var(--brand-1);color:#fff;text-decoration:none;text-align:center;font-weight:700;">Call</a>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function medilinkFilter(){
+      const q = (document.getElementById('medilinkLocation')?.value || '').trim();
+      renderMedilinkList(q);
+    }
+
+    /* ---------- Emergency modal handling ---------- */
+    function openEmergencyModal(){ el('emergencyModal').style.display='flex'; }
+    function closeEmergencyModal(){ el('emergencyModal').style.display='none'; }
+
+    /* ---------- Hospital Finder (mocked list + geolocation) ---------- */
+    const SAMPLE_HOSPITALS = [
+      {name:'Lagos University Teaching Hospital', city:'Lagos', lat:6.5064, lon:3.3573, phone:'+2347012340001'},
+      {name:'St. Nicholas Hospital', city:'Lagos (Ikeja)', lat:6.5968, lon:3.3515, phone:'+2347012340002'},
+      {name:'National Hospital Abuja', city:'Abuja', lat:9.0580, lon:7.4891, phone:'+2347012340003'},
+      {name:'University of Ilorin Teaching Hospital', city:'Ilorin', lat:8.4932, lon:4.6052, phone:'+2347012340004'},
+      {name:'UPTH — University of Port Harcourt Teaching Hospital', city:'Port Harcourt', lat:4.8148, lon:7.0498, phone:'+2347012340005'},
+      {name:'UCH Ibadan', city:'Ibadan', lat:7.4543, lon:3.9304, phone:'+2347012340006'}
+    ];
+
+    function toRad(deg){ return deg * Math.PI / 180; }
+    function haversineDistance(lat1, lon1, lat2, lon2){
+      const R = 6371; // km
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    }
+
+    function findHospitalsByLocation(btn){
+      const out = el('hospitalResult');
+      out.innerHTML = '<div class="result">Getting location…</div>';
+      if(!navigator.geolocation){
+        out.innerHTML = '<div class="result" style="color:var(--danger)">Geolocation not supported in your browser.</div>';
+        return;
+      }
+      btn.disabled = true;
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        showHospitalListForLocation(lat,lon);
+        btn.disabled = false;
+      }, err => {
+        out.innerHTML = `<div class="result" style="color:var(--danger)">Failed to get location: ${escapeHtml(err.message || 'error')}</div>`;
+        btn.disabled = false;
+      }, { timeout:10000, maximumAge:60000 });
+    }
+
+    function showHospitalListForLocation(lat, lon){
+      const out = el('hospitalResult');
+      const list = SAMPLE_HOSPITALS.map(h => ({...h, dist: haversineDistance(lat, lon, h.lat, h.lon)})).sort((a,b) => a.dist - b.dist);
+      if(list.length === 0) { out.innerHTML = '<div class="result">No hospitals available.</div>'; return; }
+      let html = '<div style="display:flex;flex-direction:column;gap:10px;">';
+      list.forEach(h => {
+        html += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                  <div style="flex:1">
+                    <strong>${escapeHtml(h.name)}</strong><div style="color:var(--muted);font-size:13px;">${escapeHtml(h.city)}</div>
+                    <div style="font-size:13px;color:var(--muted);margin-top:6px;">${h.dist.toFixed(1)} km away</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <a href="tel:${h.phone}" style="padding:8px 10px;border-radius:8px;background:var(--brand-1);color:#fff;text-decoration:none;font-weight:700;">Call</a>
+                    <a href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}" target="_blank" style="padding:8px 10px;border-radius:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;">Directions</a>
+                  </div>
+                </div>`;
+      });
+      html += '</div>';
+      out.innerHTML = html;
+    }
+
+    function filterHospitalsByCity(){
+      const q = (document.getElementById('hospitalCity')?.value || '').trim().toLowerCase();
+      const out = el('hospitalResult');
+      if(!q){
+        out.innerHTML = '<div class="result">Please enter a city or use your location.</div>';
+        return;
+      }
+      const matches = SAMPLE_HOSPITALS.filter(h => h.city.toLowerCase().includes(q) || h.name.toLowerCase().includes(q));
+      if(matches.length===0){
+        out.innerHTML = '<div class="result">No hospitals found for that city.</div>';
+        return;
+      }
+      let html = '<div style="display:flex;flex-direction:column;gap:10px;">';
+      matches.forEach(h => {
+        html += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                  <div style="flex:1">
+                    <strong>${escapeHtml(h.name)}</strong><div style="color:var(--muted);font-size:13px;">${escapeHtml(h.city)}</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <a href="tel:${h.phone}" style="padding:8px 10px;border-radius:8px;background:var(--brand-1);color:#fff;text-decoration:none;font-weight:700;">Call</a>
+                    <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name + ' ' + h.city)}" target="_blank" style="padding:8px 10px;border-radius:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;">Open Map</a>
+                  </div>
+                </div>`;
+      });
+      html += '</div>';
+      out.innerHTML = html;
+    }
+
+    /* ---------- Small polyfills / helpers ---------- */
+    window.addEventListener('load', () => {
+      const current = localStorage.getItem('currentUser');
+      if(current) {
+        openDashboard();
+      } else {
+        // start on landing
+        el('landingPage').style.display='block';
+        el('signInPage').style.display='none';
+        el('signUpPage').style.display='none';
+        el('dashboard').style.display='none';
+      }
+      initDarkMode(); // ensure dark mode applied after load
+    });
+
+    /* ---------- Collapse toggles for first aid ---------- */
+    function toggleCollapse(elm){
+      const body = elm.nextElementSibling;
+      if(!body) return;
+      const icon = elm.querySelector('i');
+      if(body.style.display === 'block'){
+        body.style.display = 'none';
+        if(icon) icon.className = 'fa fa-chevron-down';
+      } else {
+        body.style.display = 'block';
+        if(icon) icon.className = 'fa fa-chevron-up';
+      }
+    }
+
+    /* ---------- Health Tracker module (self-contained) ---------- */
+    const HealthTracker = (function(){
+      // state keys
+      const STORAGE_KEY = 'health_tracker_state_v1';
+      const defaultState = { steps:0, glasses:0, mood:'', quizIndex:0, quizScore:0 };
+      let root, state;
+
+      const questions = [
+        "Are you feeling energetic today?",
+        "Did you sleep well last night?",
+        "Have you eaten at least 2 healthy meals?",
+        "Do you have any pain or discomfort?",
+        "Have you exercised today?"
+      ];
+
+      function loadState(){
+        try{ state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState; }
+        catch(e){ state = defaultState; }
+      }
+      function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+      function render(){
+        root = document.getElementById('trackerRoot');
+        if(!root) return;
+        root.innerHTML = `
+          <div class="tracker-grid">
+            <div class="tracker-card">
+              <h3>Step Counter</h3>
+              <div id="ht-steps" style="font-weight:800; font-size:20px; margin-top:8px;">${state.steps}</div>
+              <div class="tracker-actions">
+                <button class="small-btn" id="ht-step-btn">+ Step</button>
+                <button class="small-btn" id="ht-reset-steps">Reset</button>
+              </div>
+              <div style="margin-top:8px; font-size:13px; color:var(--muted);">Tip: tap every time you take a lap or sync from your watch.</div>
+            </div>
+
+            <div class="tracker-card">
+              <h3>Water Tracker</h3>
+              <div id="ht-water" style="font-weight:800; font-size:20px; margin-top:8px;">${state.glasses} glasses</div>
+              <div class="tracker-actions">
+                <button class="small-btn" id="ht-drink">+ Drink</button>
+                <button class="small-btn" id="ht-reset-water">Reset</button>
+              </div>
+              <div style="margin-top:8px; font-size:13px; color:var(--muted);">Aim for 8 glasses/day.</div>
+            </div>
+
+            <div class="tracker-card">
+              <h3>Mood Check</h3>
+              <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
+                <button class="small-btn" id="ht-mood-happy">😊</button>
+                <button class="small-btn" id="ht-mood-ok">😐</button>
+                <button class="small-btn" id="ht-mood-sad">😞</button>
+              </div>
+              <div id="ht-mood-display" style="margin-top:10px; font-weight:700;">${state.mood || 'No mood set'}</div>
+            </div>
+
+            <div class="tracker-card">
+              <h3>Reflex Test</h3>
+              <div style="margin-top:8px;">
+                <button id="ht-reflex-btn" class="small-btn" style="background:#555;">Wait...</button>
+                <div id="ht-reflex-result" style="margin-top:10px;font-weight:700;"></div>
+              </div>
+            </div>
+
+            <div class="tracker-card" style="grid-column:1/3;">
+              <h3>Quick Health Quiz</h3>
+              <div id="ht-quiz-area" style="margin-top:8px;">
+                <div id="ht-quiz-q" style="font-weight:700;">${questions[state.quizIndex]}</div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button class="small-btn" id="ht-quiz-yes">Yes</button>
+                  <button class="small-btn" id="ht-quiz-no">No</button>
+                  <button class="small-btn" id="ht-quiz-reset" style="background:#888;">Reset Quiz</button>
+                </div>
+                <div id="ht-quiz-result" style="margin-top:10px;font-weight:700;"></div>
+              </div>
+            </div>
+
+            <div style="grid-column:1/3;display:flex;gap:8px;justify-content:flex-end;">
+              <button class="btn" id="ht-reset-all" style="width:auto; padding:10px 14px;">Reset All</button>
+            </div>
+
+          </div>
+        `;
+
+        // bind events
+        document.getElementById('ht-step-btn').addEventListener('click', () => { state.steps++; updateSteps(); saveState(); });
+        document.getElementById('ht-reset-steps').addEventListener('click', () => { state.steps = 0; updateSteps(); saveState(); });
+        document.getElementById('ht-drink').addEventListener('click', () => { state.glasses++; updateWater(); saveState(); });
+        document.getElementById('ht-reset-water').addEventListener('click', () => { state.glasses = 0; updateWater(); saveState(); });
+        document.getElementById('ht-mood-happy').addEventListener('click', () => { state.mood='Happy'; updateMood(); saveState(); });
+        document.getElementById('ht-mood-ok').addEventListener('click', () => { state.mood='Okay'; updateMood(); saveState(); });
+        document.getElementById('ht-mood-sad').addEventListener('click', () => { state.mood='Sad'; updateMood(); saveState(); });
+
+        // reflex logic
+        setupReflex();
+
+        // quiz logic
+        document.getElementById('ht-quiz-yes').addEventListener('click', () => answerQuiz(1));
+        document.getElementById('ht-quiz-no').addEventListener('click', () => answerQuiz(0));
+        document.getElementById('ht-quiz-reset').addEventListener('click', resetQuiz);
+
+        document.getElementById('ht-reset-all').addEventListener('click', resetAll);
+
+        // initial UI update
+        updateSteps(); updateWater(); updateMood(); updateQuizUI();
+      }
+
+      function updateSteps(){ const elSteps = document.getElementById('ht-steps'); if(elSteps) elSteps.textContent = state.steps; }
+      function updateWater(){ const el = document.getElementById('ht-water'); if(el) el.textContent = state.glasses + ' glasses'; }
+      function updateMood(){ const el = document.getElementById('ht-mood-display'); if(el) el.textContent = state.mood || 'No mood set'; }
+
+      // Reflex test implementation
+      let reflexStart = 0, reflexTimer = null;
+      function setupReflex(){
+        const btn = document.getElementById('ht-reflex-btn');
+        const res = document.getElementById('ht-reflex-result');
+        if(!btn) return;
+        btn.textContent = 'Wait...'; btn.style.background = '#555';
+        const delay = Math.floor(Math.random()*3000)+1500; // 1.5s-4.5s
+        clearTimeout(reflexTimer);
+        reflexTimer = setTimeout(()=>{
+          btn.style.background = 'green'; btn.textContent = 'CLICK!'; reflexStart = Date.now();
+        }, delay);
+        btn.onclick = () => {
+          if(btn.style.background === 'green'){
+            const t = (Date.now() - reflexStart)/1000; res.textContent = `⚡ Your reflex: ${t.toFixed(3)}s`;
+            // reset
+            setupReflex();
+          }
+        };
+      }
+
+      // Quiz functions
+      function answerQuiz(val){ state.quizScore += val; state.quizIndex++; if(state.quizIndex >= questions.length){ showQuizResult(); } else { updateQuizUI(); } saveState(); }
+      function updateQuizUI(){ const qEl = document.getElementById('ht-quiz-q'); if(qEl) qEl.textContent = questions[state.quizIndex]; const result = document.getElementById('ht-quiz-result'); if(result) result.textContent=''; }
+      function showQuizResult(){ const r = document.getElementById('ht-quiz-result'); if(!r) return; let msg=''; if(state.quizScore>=4) msg='🎉 Great health today! Keep it up!'; else if(state.quizScore>=2) msg='🙂 Average — take care, try to rest and hydrate.'; else msg='🩺 Consider checking with a doctor.'; r.textContent = msg; }
+      function resetQuiz(){ state.quizIndex = 0; state.quizScore = 0; updateQuizUI(); saveState(); }
+
+      function resetAll(){ if(!confirm('Reset all tracker data?')) return; state = {...defaultState}; saveState(); render(); }
+
+      function init(){ loadState(); render(); }
+
+      return { init };
+    })();
+
+  </script>
+</body>
+</html>
